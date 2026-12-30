@@ -1,7 +1,7 @@
 name: weather
 on:
   schedule:
-    - cron: '20 */3 * * *'   # every 3 hours; 15:20 UTC is 00:20 in Japan
+    - cron: '37 * * * *'   # looks every hour, works only when the file is over 2.5 hours old or from yesterday in Japan
   workflow_dispatch:
   push:
     branches: [main]
@@ -20,16 +20,26 @@ jobs:
         run: |
           mkdir -p old
           curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/data/history.json" -o old/history.json || true
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/data/weather.json" -o old/weather.json || true
+      - name: Is a new file due?
+        id: due
+        run: |
+          go=$(node -e 'let g=1;try{const w=JSON.parse(require("fs").readFileSync("old/weather.json"));g=Date.now()-w.at>9e6||w.day!==new Date(Date.now()+324e5).toISOString().slice(0,10)?1:0}catch{}console.log(g)')
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then go=1; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"; echo "due: $go"
       - name: Start the forecast reader
+        if: steps.due.outputs.go == '1'
         run: |
           docker run -d --name om -p 8080:8080 -e REMOTE_DATA_DIRECTORY=https://openmeteo.s3.amazonaws.com/data/ -e CACHE_SIZE=4GB ghcr.io/open-meteo/open-meteo@sha256:580d1da37525a0878fc9a9e6188c75a96523f109d1834886ff7d94e6f56b5d54
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 2; done
       - name: Make the files
+        if: steps.due.outputs.go == '1'
         run: OLD=old OUT=out node fetch.mjs
       - name: Forecast reader log, if something failed
         if: failure()
         run: docker logs om 2>&1 | tail -60
       - name: Save
+        if: steps.due.outputs.go == '1'
         run: |
           cd out && cp ../README.md . && git init -q -b data
           git config user.name weather && git config user.email weather@users.noreply.github.com
