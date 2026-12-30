@@ -1,0 +1,22 @@
+name: trail maps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [maps.mjs]
+permissions:
+  contents: write
+jobs:
+  maps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: node maps.mjs
+      - name: Save
+        run: |
+          cd mapout && git init -q -b maps
+          git config user.name weather && git config user.email weather@users.noreply.github.com
+          printf 'Ski runs and lifts: OpenStreetMap contributors, Open Database License (ODbL), https://www.openstreetmap.org/copyright\nTerrain: Geospatial Information Authority of Japan (GSI)\n' > README.md
+          git add . && git commit -q -m "maps $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" maps
