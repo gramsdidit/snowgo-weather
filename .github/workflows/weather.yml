@@ -1,0 +1,36 @@
+name: weather
+on:
+  schedule:
+    - cron: '20 */3 * * *'   # every 3 hours; 15:20 UTC is 00:20 in Japan
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: weather
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the last saved files
+        run: |
+          mkdir -p old
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/data/history.json" -o old/history.json || true
+      - name: Start the forecast reader
+        run: |
+          docker run -d --name om -p 8080:8080 -e REMOTE_DATA_DIRECTORY=https://openmeteo.s3.amazonaws.com/data/ -e CACHE_SIZE=4GB ghcr.io/open-meteo/open-meteo
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 2; done
+      - name: Make the files
+        run: OLD=old OUT=out node fetch.mjs
+      - name: Forecast reader log, if something failed
+        if: failure()
+        run: docker logs om 2>&1 | tail -60
+      - name: Save
+        run: |
+          cd out && cp ../README.md . && git init -q -b data
+          git config user.name weather && git config user.email weather@users.noreply.github.com
+          git add . && git commit -q -m "weather $(date -u +%FT%H:%MZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" data
