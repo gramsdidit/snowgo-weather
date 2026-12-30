@@ -7,6 +7,7 @@ on:
     branches: [main]
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: weather
 jobs:
@@ -14,14 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Get the last saved files
         run: |
           mkdir -p old
           curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/data/history.json" -o old/history.json || true
       - name: Start the forecast reader
         run: |
-          docker run -d --name om -p 8080:8080 -e REMOTE_DATA_DIRECTORY=https://openmeteo.s3.amazonaws.com/data/ -e CACHE_SIZE=4GB ghcr.io/open-meteo/open-meteo
+          docker run -d --name om -p 8080:8080 -e REMOTE_DATA_DIRECTORY=https://openmeteo.s3.amazonaws.com/data/ -e CACHE_SIZE=4GB ghcr.io/open-meteo/open-meteo@sha256:580d1da37525a0878fc9a9e6188c75a96523f109d1834886ff7d94e6f56b5d54
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 2; done
       - name: Make the files
         run: OLD=old OUT=out node fetch.mjs
@@ -34,3 +35,7 @@ jobs:
           git config user.name weather && git config user.email weather@users.noreply.github.com
           git add . && git commit -q -m "weather $(date -u +%FT%H:%MZ)"
           git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" data
+      - name: Keep the schedule on (GitHub pauses quiet repositories after 60 days)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/weather.yml/enable" || true
