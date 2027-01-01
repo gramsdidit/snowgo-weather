@@ -24,9 +24,9 @@ fs.mkdirSync(OUT,{recursive:true});
 const N={at:Date.now(),night:{}}, nights=(time,v,from)=>{const o={};time.forEach((t,i)=>{const h=+t.slice(11,13),k=h>=18?new Date(Date.parse(t.slice(0,10)+'T00:00Z')+864e5).toISOString().slice(0,10):h<=8?t.slice(0,10):null;if(i&&k&&k>=from)o[k]=(o[k]||0)+(v[i]||0)});for(const k in o)o[k]=rd(o[k],1);return o};
 const W={at:Date.now(),day:jst().slice(0,10),start:null,n:0,from:(PAST-2)*24,spots:{}}, bad=[];
 for(const s of SPOTS){
- const j=await get(`/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&elevation=${s.el}&hourly=${V}&models=${MODELS.map(m=>m[0])}&timezone=Asia%2FTokyo&past_days=${PAST}&forecast_days=6`);
+ const j=await get(`/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&elevation=${s.el}&hourly=${V}&models=${MODELS.map(m=>m[0])}&timezone=Asia%2FTokyo&past_days=${PAST}&forecast_days=8`);
  const h=j.hourly,{o,per}=blend(h);W.start??=h.time[0];W.n=h.time.length;
- if(h.time[0]!==W.start||h.time.length!==(PAST+6)*24)bad.push(s.id+' hours');
+ if(h.time[0]!==W.start||h.time.length!==(PAST+8)*24)bad.push(s.id+' hours');
  // refuse to save a broken file: every model must cover the next 3 days, and the numbers must be sane
  const a=PAST*24;for(const m of MODELS)for(const v of ['temperature_2m','snowfall']){const x=h[v+'_'+m[0]]?.slice(a,a+72)||[];if(x.filter(y=>y!=null).length<66)bad.push(s.id+' '+m[1]+' '+v)}
  const T=o.temperature_2m.slice(a-72,a+96);if(T.some(x=>x==null||x<-50||x>45))bad.push(s.id+' temperature');
