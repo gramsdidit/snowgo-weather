@@ -1,7 +1,7 @@
 name: weather
 on:
   schedule:
-    - cron: '37 * * * *'   # looks every hour, works only when the file is over 2.5 hours old or from yesterday in Japan
+    - cron: '7,22,37,52 * * * *'   # looks four times an hour (GitHub skips some), works only when the file is over 2.5 hours old or from yesterday in Japan
   workflow_dispatch:
   push:
     branches: [main]

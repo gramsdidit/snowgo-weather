@@ -20,6 +20,8 @@ function blend(h){
  return {o,per};
 }
 fs.mkdirSync(OUT,{recursive:true});
+// overnight snow for each morning, 5 pm to 8 am in Japan, the same sum the planner shows. The powder alerts read this small file.
+const N={at:Date.now(),night:{}}, nights=(time,v,from)=>{const o={};time.forEach((t,i)=>{const h=+t.slice(11,13),k=h>=18?new Date(Date.parse(t.slice(0,10)+'T00:00Z')+864e5).toISOString().slice(0,10):h<=8?t.slice(0,10):null;if(i&&k&&k>=from)o[k]=(o[k]||0)+(v[i]||0)});for(const k in o)o[k]=rd(o[k],1);return o};
 const W={at:Date.now(),day:jst().slice(0,10),start:null,n:0,from:(PAST-2)*24,spots:{}}, bad=[];
 for(const s of SPOTS){
  const j=await get(`/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&elevation=${s.el}&hourly=${V}&models=${MODELS.map(m=>m[0])}&timezone=Asia%2FTokyo&past_days=${PAST}&forecast_days=6`);
@@ -30,10 +32,12 @@ for(const s of SPOTS){
  const T=o.temperature_2m.slice(a-72,a+96);if(T.some(x=>x==null||x<-50||x>45))bad.push(s.id+' temperature');
  const f=PAST-2,first=h.time[f*24].slice(0,10);
  W.spots[s.id]={t:o.temperature_2m.map(x=>rd(x,2)),r:o.rain.map(x=>rd(x,3)),s:o.snowfall.map(x=>rd(x,3)),g:o.wind_gusts_10m.map(x=>rd(x,1)),c:o.cloud_cover.slice(W.from).map(x=>rd(x,0)),f:o.freezing_level_height.slice(W.from).map(x=>rd(x,0)),by:Object.fromEntries(Object.entries(per).filter(x=>x[0]>=first).map(([k,x])=>[k,x.map(y=>rd(y,2))]))};
+ N.night[s.id]=nights(h.time,o.snowfall,W.day);
  console.log(s.id,'next 5 days, cm:',rd(sum(o.snowfall.slice(a+1,a+121)),0));
 }
 if(bad.length){console.error('NOT SAVED:',bad.join(', '));process.exit(1)}
 fs.writeFileSync(OUT+'/weather.json',JSON.stringify(W));
+fs.writeFileSync(OUT+'/night.json',JSON.stringify(N));
 // season history: ten past seasons are fixed, so they are read once and kept
 try{
  const t=jst().slice(0,10),Y=+t.slice(5,7)>=11?+t.slice(0,4):+t.slice(0,4)-1;let old=null;try{old=JSON.parse(fs.readFileSync(OLD+'/history.json'))}catch{}
